@@ -308,7 +308,7 @@ async function tView(out){
       sec.items.forEach(it=>{const box=el('div',{class:'item'},el('div',{class:'lab'},it.label,it.marks?el('span',{class:'marks'},'  ['+it.marks+(it.marks===1?' mark':' marks')+']'):null));
         if(it.options)box.append(el('div',{class:'small'},(it.type==='multi'?'Tick all that apply: ':'Choose one: ')+it.options.join(' | ')));
         else if(it.type==='upload')box.append(el('div',{class:'small'},'(Student uploads a photo here)'));
-        else if(it.table)box.append(el('div',{class:'tw'},el('table',{class:'tbl'},el('tr',{},it.table.cols.map(c=>el('th',{},c))),Array.from({length:it.table.rows||3},()=>el('tr',{},it.table.cols.map(()=>el('td',{},'\u00a0')))))))
+        else if(it.table)box.append(el('div',{class:'tw'},el('table',{class:'tbl'},el('tr',{},it.table.cols.map(c=>el('th',{},c))),Array.from({length:(it.table.fixed||[]).length||it.table.rows||3},(_,r)=>el('tr',{},it.table.cols.map((_,c)=>(it.table.fixed&&c===0)?el('td',{style:'text-align:left;font-weight:600'},it.table.fixed[r]):el('td',{},'\u00a0')))))))
         else box.append(el('div',{class:'small'},'(Student types an answer here)'));
         const g=G(it.id);if(g)box.append(g);c.append(box)});
       body.push(c)});
