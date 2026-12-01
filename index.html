@@ -60,8 +60,9 @@ const lockMsg=e=>{const m=(e&&e.message)||"";return /blocked/i.test(m)?"Your acc
 const SB_URL='https://esvgegiqocjntsoaypck.supabase.co', SB_KEY='sb_publishable_-uXGBdw4DopnP-J7IEhF3w_jnjtSROW';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $app=document.getElementById('app'),$hdr=document.getElementById('hdr');
+const txt=c=>{c=String(c);if(c.indexOf('<<')<0)return document.createTextNode(c);const f=document.createDocumentFragment();c.split(/(<<.*?>>)/).forEach(p=>{if(!p)return;if(p.startsWith('<<')&&p.endsWith('>>')){const i=document.createElement('i');i.textContent=p.slice(2,-2);f.append(i)}else f.append(document.createTextNode(p))});return f};
 function el(t,a,...k){const e=document.createElement(t);for(const x in (a||{})){if(x==='class')e.className=a[x];else if(x.startsWith('on'))e.addEventListener(x.slice(2),a[x]);else if(x==='value')e.value=a[x];else if(a[x]!==false&&a[x]!=null)e.setAttribute(x,a[x]===true?'':a[x]);}
- k.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c))});return e}
+ k.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:txt(c))});return e}
 function show(...n){$app.replaceChildren(...n.flat())}
 function store(k,v){try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){return null}}
 function maxMarks(spec){let m=0;spec.sections.forEach(s=>s.items.forEach(i=>m+=i.marks||0));return m}
