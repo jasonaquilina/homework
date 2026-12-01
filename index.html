@@ -255,6 +255,7 @@ async function teacherHome(){
   if(!session)return teacherLogin();
   $hdr.append(el('button',{class:'lnk',title:'Turn on notifications',onclick:enablePush},'\u{1F514}'),' ',el('button',{class:'lnk',onclick:async()=>{await sb.auth.signOut();teacherHome()}},'Sign out'));
   $app.classList.add('wide');
+  if(window.Notification&&Notification.permission==='granted')enablePush(true);
   tab='overview';renderTeacher();
 }
 let tab='overview';
@@ -437,19 +438,19 @@ c.append(el('div',{class:'item overall'},el('div',{class:'lab'},'Total mark: ',t
   upd();return c;
 }
 const VAPID_PUB='BBpa7btWXnFzfNaD8YIXe9Xa1ww46WmVyBlb-j74ebiPKI0XJPcSyhNzY26p9YxzbvYvFOzW0AAXhToLg6XcO20';
-async function enablePush(){
+async function enablePush(quiet){const say=m=>{if(!quiet)alert(m)};
   try{
-    if(!('serviceWorker' in navigator)||!('PushManager' in window))return alert('This browser does not support notifications.');
+    if(!('serviceWorker' in navigator)||!('PushManager' in window))return say('This browser does not support notifications.');
     const reg=await navigator.serviceWorker.ready;
     const perm=await Notification.requestPermission();
-    if(perm!=='granted')return alert('Notifications are blocked. Allow them in the browser or app settings, then try again.');
+    if(perm!=='granted')return say('Notifications are blocked. Allow them in the browser or app settings, then try again.');
     const raw=atob((VAPID_PUB+'==='.slice((VAPID_PUB.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/'));
     const key=Uint8Array.from(raw,c=>c.charCodeAt(0));
     const sub=(await reg.pushManager.getSubscription())||(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}));
     const j=sub.toJSON();
     const {error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
-    alert(error?'Could not save: '+error.message:'Notifications are on for this device.');
-  }catch(e){alert('Could not turn on notifications: '+e.message)}
+    say(error?'Could not save: '+error.message:'Notifications are on for this device.');
+  }catch(e){say('Could not turn on notifications: '+e.message)}
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 route();
