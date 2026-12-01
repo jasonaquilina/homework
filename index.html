@@ -38,6 +38,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 9px;b
 .fill textarea,.fill input[type=number],.fill select{background:#fff0a8;border-color:#d4a500;color:#17323f}
 @media (prefers-color-scheme:dark){.fill textarea,.fill input[type=number],.fill select{background:#4d3f0c;border-color:#b8900a;color:#f4e8b0}}
 .fill input[type=file]{background:#fff0a8;border:1px solid #d4a500;color:#17323f;padding:4px;border-radius:8px}
+.tbl td,.tbl th{border:1px solid var(--line);vertical-align:top}.tbl th{background:var(--field)}.tbl textarea{min-width:130px;width:100%;box-sizing:border-box}
 .stu{background:#dceefb;border:1px solid #9cc9e8;border-radius:8px;padding:10px;color:#17323f;white-space:pre-wrap}
 @media (prefers-color-scheme:dark){.stu{background:#1d3b52;border-color:#3f7aa3;color:#e4eef2}}
 .faq details{border-top:1px solid var(--line);padding:8px 0;margin-top:6px}.faq details summary{cursor:pointer;font-weight:500}.faq p{margin:6px 0 0}
@@ -91,6 +92,9 @@ const FAQ=[
 ["I installed the app but it asks for my code.","That is normal. Type your personal code and press Continue, the same as on the website. The app and the website show the same homework. If the app opens the wrong page, delete it and install it again from the homework website."],
 ["Something else is not working.","Contact Jason Aquilina at jasonaquilina@gmail.com. Tell him your name, which homework it is, and what you saw on the screen."]
 ];
+const tblEdit=(it,ans,touch)=>{const cols=it.table.cols,n=it.table.rows||3;const old=Array.isArray(ans[it.id])?ans[it.id]:[];const a=Array.from({length:n},(_,r)=>Array.from({length:cols.length},(_,c)=>String((old[r]||[])[c]||'')));ans[it.id]=a;
+  return el('div',{class:'tw'},el('table',{class:'tbl'},el('tr',{},cols.map(c=>el('th',{},c))),a.map((row,r)=>el('tr',{},row.map((v,c)=>{const t=el('textarea',{rows:'3',placeholder:c===0?'Your property':'',oninput:e=>{a[r][c]=e.target.value;touch()}});t.value=v;return el('td',{},t)})))))};
+const tblView=(it,a)=>{if(!Array.isArray(a)||!a.some(r=>(r||[]).some(x=>String(x||'').trim())))return null;return el('div',{class:'tw'},el('table',{class:'tbl'},el('tr',{},it.table.cols.map(c=>el('th',{},c))),a.map(r=>el('tr',{},it.table.cols.map((_,c)=>el('td',{style:'text-align:left;white-space:pre-wrap'},String((r||[])[c]||'')))))))};
 const examBox=sec=>sec.exam?sec.exam.map(q=>el('div',{class:'exambox'},el('div',{style:'font-weight:700;margin-bottom:6px'},q.h),...q.lines.map(l=>el('p',{style:'margin:0 0 8px'},l)))):null;
 const figs=sec=>(sec.figs||[]).map(f=>el('figure',{style:'margin:10px 0'},el('img',{class:'photo',src:f.src,alt:f.caption||'Figure',style:'background:#fff;max-height:none;width:100%;max-width:1000px'}),f.caption?el('figcaption',{class:'small'},f.caption):null));
 function helpPanel(){return el('details',{class:'card faq noprint'},el('summary',{style:'cursor:pointer;font-weight:600'},'Help and common questions'),FAQ.map(x=>el('details',{},el('summary',{},x[0]),el('p',{class:'small'},x[1]))))}
@@ -192,6 +196,7 @@ function renderForm(hw){
       const box=el('div',{class:'item'},el('div',{class:'lab'},it.label,it.marks?el('span',{class:'marks'},'  ['+it.marks+(it.marks===1?' mark':' marks')+']'):null));
       if(it.type==='multi'){ans[it.id]=ans[it.id]||[];box.append(el('div',{class:'opts'},it.options.map(o=>{const cb=el('input',{type:'checkbox',onchange:e=>{const a=ans[it.id];e.target.checked?a.push(o):a.splice(a.indexOf(o),1);touch()}});cb.checked=ans[it.id].includes(o);return el('label',{},cb,o)})))}
       else if(it.type==='select'){box.append(mkSelect(it))}
+      else if(it.type==='text'&&it.table){box.append(tblEdit(it,ans,touch))}
       else if(it.type==='text'){const t=el('textarea',{oninput:e=>{ans[it.id]=e.target.value;touch()}});t.value=ans[it.id]||'';box.append(t)}
       else if(it.type==='upload'&&(it.multi||it.note)){ans[it.id]=[].concat(ans[it.id]||[]);const urls={},list=el('div',{}),stt=el('div',{class:'small'});
         const draw=()=>{list.replaceChildren(...ans[it.id].map((pp,i)=>el('div',{style:'margin:8px 0'},/\.pdf$/i.test(pp)?el('span',{class:'ok-msg'},'PDF '+(i+1)+' saved'):urls[pp]?el('img',{class:'photo',src:urls[pp],alt:'photo '+(i+1)}):el('span',{class:'ok-msg'},'Photo '+(i+1)+' saved'),' ',el('button',{class:'btn ghost sm',onclick:()=>{ans[it.id].splice(i,1);draw();touch()}},'Remove photo '+(i+1)))))};draw();
@@ -237,7 +242,7 @@ function showResult(h){
         const row=el('div',{class:'item'},el('div',{class:'lab'},it.label,el('span',{class:(it.id in r.auto_marks)?'marks':'tmark',style:'margin-left:8px'},fmt(+m||0)+' / '+(it.marks||0))));
         if(k){const mine=[].concat(a||[]).join(', ')||'(no answer)',right=[].concat(k.answer).join(', ')+(k.alts?' (also accepted: '+k.alts.map(a=>[].concat(a).join(', ')).join(' | ')+')':'');const good=(+m||0)>=(it.marks||0);
           row.append(el('div',{class:'opts'},el('label',{class:good?'ok':'no'},'You: '+mine)),...(good?[]:[el('div',{class:'opts',style:'margin-top:6px'},el('label',{class:'miss'},'Correct: '+right))]))}
-        else if(it.type==='text')row.append(el('div',{class:'small',style:'white-space:pre-wrap'},a||'(no answer)'));
+        else if(it.type==='text')row.append(it.table?el('div',{},tblView(it,a)||'(no answer)'):el('div',{class:'small',style:'white-space:pre-wrap'},a||'(no answer)'));
         else{const si=(r.student_imgs||{})[it.id];if(si)row.append(el('div',{class:'small',style:'margin-bottom:4px'},'Your drawing:'),el('div',{class:'stu'},...[].concat(si).map(src=>fbShow(src,'background:#fff;display:block;margin-bottom:8px'))));else row.append(el('div',{class:'small'},'Drawing marked by your lecturer.'));const nt=(r.answers||{})[it.id+'_note'];if(nt)row.append(el('div',{class:'small',style:'margin:8px 0 4px'},'Your notes:'),el('div',{class:'stu'},nt))}
         {const f=(r.feedback||{})[it.id];if(f)row.append(el('div',{class:'teach'},el('b',{},'Lecturer feedback: '),f))}{const im=(r.feedback_imgs||{})[it.id];if(im)row.append(el('div',{class:'teach'},el('b',{},'Lecturer feedback file:'),fbShow(im,'display:block;background:#fff')))}c.append(row)});body.push(c)});
     body.push(el('div',{class:'printlegal'},'\u00a9 '+new Date().getFullYear()+' Jason Aquilina. For the personal use of Jason Aquilina\'s students only. Not to be shared, copied or distributed.'),el('div',{class:'bar'},el('button',{class:'btn ghost',onclick:studentHome},'Back')));show(body)});
@@ -301,6 +306,7 @@ async function tView(out){
       sec.items.forEach(it=>{const box=el('div',{class:'item'},el('div',{class:'lab'},it.label,it.marks?el('span',{class:'marks'},'  ['+it.marks+(it.marks===1?' mark':' marks')+']'):null));
         if(it.options)box.append(el('div',{class:'small'},(it.type==='multi'?'Tick all that apply: ':'Choose one: ')+it.options.join(' | ')));
         else if(it.type==='upload')box.append(el('div',{class:'small'},'(Student uploads a photo here)'));
+        else if(it.table)box.append(el('div',{class:'tw'},el('table',{class:'tbl'},el('tr',{},it.table.cols.map(c=>el('th',{},c))),Array.from({length:it.table.rows||3},()=>el('tr',{},it.table.cols.map(()=>el('td',{},'\u00a0')))))))
         else box.append(el('div',{class:'small'},'(Student types an answer here)'));
         const g=G(it.id);if(g)box.append(g);c.append(box)});
       body.push(c)});
@@ -420,7 +426,7 @@ c.append(tg,all);
 
   h.spec.sections.forEach(sec=>sec.items.forEach(it=>{
     if(it.type==='text'||it.type==='upload'){const row=el('div',{class:'item mk'},el('div',{class:'lab'},it.label));
-      if(it.type==='text')row.append(el('div',{class:'small',style:'margin-bottom:4px'},"Student's answer:"),el('div',{class:'stu'},s.answers[it.id]||'(no answer)'));
+      if(it.type==='text')row.append(el('div',{class:'small',style:'margin-bottom:4px'},"Student's answer:"),el('div',{class:'stu'},it.table?(tblView(it,s.answers[it.id])||'(no answer)'):(s.answers[it.id]||'(no answer)')));
       else{const pl=[].concat(s.answers[it.id]||[]);if(pl.length){const box=el('div',{class:'stu'});pl.forEach(p=>{const pf=/\.pdf$/i.test(p);const im=pf?el('a',{target:'_blank',rel:'noopener',href:'#',style:'display:inline-block;padding:6px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px'},'Open student PDF'):el('img',{class:'photo',alt:'drawing',style:'display:block;margin-bottom:8px'});sb.storage.from('drawings').createSignedUrl(p,3600).then(({data})=>{if(data){if(pf)im.href=data.signedUrl;else im.src=data.signedUrl}});box.append(im)});row.append(el('div',{class:'small',style:'margin-bottom:4px'},pl.length>1?"Student's photos ("+pl.length+"):":"Student's photo:"),box)}else row.append(el('div',{class:'small'},'(no photo)'));const nt=s.answers[it.id+'_note'];if(nt)row.append(el('div',{class:'small',style:'margin:8px 0 4px'},"Student's notes:"),el('div',{class:'stu'},nt))}
       row.append(guideBox(h.id,it.id,t=>{const ta=row.querySelector('textarea');const NL=String.fromCharCode(10);ta.value=(ta.value.trim()?ta.value.trim()+NL+NL:'')+'Model answer: '+t;ta.dispatchEvent(new Event('input'));ta.focus()}),el('div',{style:'margin-top:8px'},'Mark: ',el('input',{type:'number',min:0,max:it.marks,step:0.5,style:'width:80px',value:manual[it.id]??'',oninput:e=>{e.target.value===''?delete manual[it.id]:(manual[it.id]=+e.target.value);upd()}}),' / '+it.marks));const ta=el('textarea',{placeholder:'Comment for the student (optional)',style:'min-height:60px;margin-top:8px',oninput:e=>{const v=e.target.value;v.trim()?fb[it.id]=v:delete fb[it.id]}});ta.value=fb[it.id]||'';const cb=v=>{v.trim()?fb[it.id]=v:delete fb[it.id]};row.append(ta,compactTools(ta,cb,fimg,it.id));c.append(row)}}));
   const ov=el('textarea',{placeholder:'Overall comment for the student on this homework (optional)',style:'min-height:70px',oninput:e=>{const v=e.target.value;v.trim()?fb._overall=v:delete fb._overall}});ov.value=fb._overall||'';
