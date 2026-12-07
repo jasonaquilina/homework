@@ -380,7 +380,7 @@ async function tNAllocate(out){
   out.append(el('div',{class:'card'},el('h2',{},'Allocate notes'),mode,el('div',{style:'margin-top:8px'},selN,selS),el('p',{class:'small'},'Tick the students who should see a note. Students only ever see notes you have given them. You can take a note back at any time.'),msg),body);upd();
 }
 async function tNOverview(out){
-  const [{data:nt},{data:st},{data:na}]=await Promise.all([sb.from('notes').select('id,title,stage,sort').order('stage').order('sort'),sb.from('students').select('id,name').eq('archived',false).order('name'),sb.from('note_assignments').select('student_id,note_id,opened_at')]);
+  const [{data:nt},{data:st},{data:na}]=await Promise.all([sb.from('notes').select('id,title,stage,sort').order('stage').order('sort'),sb.from('students').select('id,name').eq('archived',false).order('created_at',{ascending:false}),sb.from('note_assignments').select('student_id,note_id,opened_at')]);
   if(!nt||!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add them on the Notes library tab.'));
   if(!st||!st.length)return out.append(el('div',{class:'card'},'No students yet. Add them on the Students tab.'));
   const A=new Map((na||[]).map(a=>[a.student_id+'|'+a.note_id,a.opened_at]));
@@ -438,7 +438,7 @@ async function tView(out){
   out.append(el('div',{class:'card'},el('label',{class:'small'},'Choose a homework to view'),pick,el('label',{style:'display:block;margin-top:8px'},gchk,' Show marker\'s guides (only you see these)')),view);draw();
 }
 async function tOverview(out){
-  const [{data:st},{data:hw},{data:sub},{data:asg},{data:drf},{data:pcs}]=await Promise.all([sb.from('students').select('*').eq('archived',false).order('name'),sb.from('homework').select('id,title').order('id'),sb.from('submissions').select('student_id,homework_id,released,submitted_at'),sb.from('assignments').select('student_id,homework_id'),sb.from('drafts').select('student_id,homework_id'),sb.from('student_pics').select('id,student_id,kind,note,created_at,done')]);
+  const [{data:st},{data:hw},{data:sub},{data:asg},{data:drf},{data:pcs}]=await Promise.all([sb.from('students').select('*').eq('archived',false).order('created_at',{ascending:false}),sb.from('homework').select('id,title').order('id'),sb.from('submissions').select('student_id,homework_id,released,submitted_at'),sb.from('assignments').select('student_id,homework_id'),sb.from('drafts').select('student_id,homework_id'),sb.from('student_pics').select('id,student_id,kind,note,created_at,done')]);
   if(!st.length)return out.append(el('div',{class:'card'},'No students yet. Add them on the Students tab.'));
   const get=(s,h)=>sub.find(x=>x.student_id===s&&x.homework_id===h);
   const nm=id=>(st.find(s=>s.id===id)||{}).name;const ttl=id=>{const h=hw.find(y=>y.id===id)||{};return id+(h.title?': '+h.title:'')};const pend=[...sub.filter(x=>!x.released&&nm(x.student_id)).map(x=>({at:x.submitted_at,who:nm(x.student_id),what:ttl(x.homework_id),tb:'marking',btn:'Mark',hw:x.homework_id,sid:x.student_id})),...(pcs||[]).filter(p=>!p.done&&nm(p.student_id)).map(p=>({at:p.created_at,who:nm(p.student_id),what:'File sent: '+(p.kind||'')+(p.note?' - '+p.note:''),tb:'pics',btn:'Open',pid:p.id}))].sort((a,b)=>new Date(a.at)-new Date(b.at));
