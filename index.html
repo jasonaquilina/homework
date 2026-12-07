@@ -332,7 +332,7 @@ async function tNotes(out){await loadStageNames();
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));
   const cnt={};(na||[]).forEach(a=>cnt[a.note_id]=(cnt[a.note_id]||0)+1);
   const file=el('input',{type:'file',accept:'application/pdf',multiple:'multiple'});
-  const stg=el('select',{},[['auto','Work it out from the file number (under 20 goes to '+sname(1)+', 20 and over to '+sname(2)+')'],...stageOpts(nt)].map(x=>el('option',{value:x[0]},x[1])));
+  const stg=el('select',{},stageOpts(nt).map(x=>el('option',{value:x[0]},x[1])));if(stageOpts(nt).some(x=>x[0]===store('ngrp')))stg.value=store('ngrp');stg.addEventListener('change',()=>store('ngrp',stg.value));
   const st=el('div',{class:'small',style:'margin-top:8px'});
   let btn;
   const go=async()=>{const fs=[...file.files];if(!fs.length){st.className='err';st.textContent='Choose one or more PDF files first.';return}
@@ -359,7 +359,7 @@ async function tNotes(out){await loadStageNames();
   out.append(el('div',{class:'card'},el('h2',{},'Add notes'),el('p',{class:'small'},'Choose your protected PDFs (you can select many at once). Each file keeps its own name as the title, so keep the number at the start, for example “03 Enzymes.pdf”. A note with the same title as one already here is skipped.'),el('div',{},file),el('div',{style:'margin-top:8px'},el('label',{class:'small'},'Group '),stg),el('div',{class:'bar'},btn),st,msgBox));
   out.append(grpCard(nt));if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
   stagesOf(nt).forEach(s=>{const rows=nt.filter(n=>n.stage===s);if(!rows.length)return;
-    out.append(el('div',{class:'card tw'},el('h2',{},sname(s)+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Stage'),el('th',{},'')),
+    out.append(el('div',{class:'card tw'},el('h2',{},sname(s)+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Group'),el('th',{},'')),
       rows.map(n=>el('tr',{},el('td',{},n.title,' ',el('button',{class:'lnk',style:'text-decoration:none',title:'Rename',onclick:()=>rename(n)},'✎')),el('td',{class:'small'},n.size?nfmt(n.size):''),el('td',{class:'small'},(cnt[n.id]||0)+' student'+((cnt[n.id]||0)===1?'':'s')),
         el('td',{},(()=>{const sel=el('select',{},stageOpts(nt).map(x=>el('option',{value:x[0]},x[1])));sel.value=String(n.stage);sel.addEventListener('change',()=>restage(n,sel.value));return sel})()),
         el('td',{},el('button',{class:'btn ghost sm',onclick:()=>view(n)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>del(n)},'Delete')))))))});
