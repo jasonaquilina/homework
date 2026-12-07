@@ -327,6 +327,7 @@ function grpCard(nt){
   return el('div',{class:'card'},el('h2',{},'Note groups'),el('p',{class:'small'},'Notes are given to students by group. Rename a group, or add a new one, then choose it when you add or move notes.'),el('div',{},inp,' ',el('button',{class:'btn',onclick:add},'Add group')),msg,
     el('div',{style:'margin-top:12px'},L.map(k=>el('div',{style:'display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)'},el('span',{style:'font-weight:600'},sname(k)),el('span',{class:'small'},'('+cnt(k)+(cnt(k)===1?' note':' notes')+')'),el('button',{class:'lnk',style:'color:var(--muted);text-decoration:none',title:'Rename group',onclick:()=>ren(k)},'\u270E'),k>2?el('button',{class:'lnk',style:'color:var(--muted);text-decoration:none',title:'Remove group',onclick:()=>del(k)},'\u2715'):null))))
 }
+async function tNGroups(out){await loadStageNames();const {data:nt,error}=await sb.from('notes').select('*').order('stage').order('sort');if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));out.append(grpCard(nt||[]))}
 async function tNotes(out){await loadStageNames();
   const [{data:nt,error},{data:na}]=await Promise.all([sb.from('notes').select('*').order('stage').order('sort'),sb.from('note_assignments').select('note_id')]);
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));
@@ -357,7 +358,7 @@ async function tNotes(out){await loadStageNames();
     const a=await sb.storage.from('notes').remove([n.path]);if(a.error){alert('Could not delete the file: '+a.error.message);return}
     const {error}=await sb.from('notes').delete().eq('id',n.id);error?alert('Could not delete: '+error.message):renderTeacher()};
   out.append(el('div',{class:'card'},el('h2',{},'Add notes'),el('p',{class:'small'},'Choose your protected PDFs (you can select many at once). Each file keeps its own name as the title, so keep the number at the start, for example “03 Enzymes.pdf”. A note with the same title as one already here is skipped.'),el('div',{},file),el('div',{style:'margin-top:8px'},el('label',{class:'small'},'Group '),stg),el('div',{class:'bar'},btn),st,msgBox));
-  out.append(grpCard(nt));if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
+  if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
   stagesOf(nt).forEach(s=>{const rows=nt.filter(n=>n.stage===s);if(!rows.length)return;
     out.append(el('div',{class:'card tw'},el('h2',{},sname(s)+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Group'),el('th',{},'')),
       rows.map(n=>el('tr',{},el('td',{},n.title,' ',el('button',{class:'lnk',style:'text-decoration:none',title:'Rename',onclick:()=>rename(n)},'✎')),el('td',{class:'small'},n.size?nfmt(n.size):''),el('td',{class:'small'},(cnt[n.id]||0)+' student'+((cnt[n.id]||0)===1?'':'s')),
@@ -396,7 +397,7 @@ async function tNAllocate(out){await loadStageNames();
 }
 async function tNOverview(out){await loadStageNames();
   const [{data:nt},{data:st},{data:na}]=await Promise.all([sb.from('notes').select('id,title,stage,sort').order('stage').order('sort'),sb.from('students').select('id,name').eq('archived',false).order('created_at',{ascending:false}),sb.from('note_assignments').select('student_id,note_id,opened_at')]);
-  if(!nt||!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add them on the Notes library tab.'));
+  if(!nt||!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add them on the Add notes tab.'));
   if(!st||!st.length)return out.append(el('div',{class:'card'},'No students yet. Add them on the Students tab.'));
   const A=new Map((na||[]).map(a=>[a.student_id+'|'+a.note_id,a.opened_at]));
   const rows=[];stagesOf(nt).forEach(k=>{const r=nt.filter(n=>n.stage===k);if(!r.length)return;rows.push(el('tr',{},el('td',{colspan:String(st.length+1),style:'text-align:left;font-weight:600;background:var(--field)'},sname(k))));
@@ -421,11 +422,11 @@ function notesView(NT){
     ...stagesOf(NT).map(s=>el('div',{class:'card'},el('h2',{},(NT.find(n=>n.stage===s)||{}).stage_name||'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
 }
 function renderTeacher(){
-  const GRP={overview:['overview','noverview'],students:['sgroups','sstudents','sarchived'],homework:['view','allocate','marking'],notes:['notes','nallocate']},LBL={view:'Homework library',allocate:'Allocate homework',marking:'Marking',notes:'Notes library',nallocate:'Allocate notes',overview:'Homework overview',noverview:'Notes overview',sgroups:'Add groups',sstudents:'Add student',sarchived:'Archived students'},grp=(tab==='students'&&(tab='sstudents'),Object.keys(GRP)).find(g=>GRP[g].includes(tab));
+  const GRP={overview:['overview','noverview'],students:['sgroups','sstudents','sarchived'],homework:['view','allocate','marking'],notes:['notes','ngroups','nallocate']},LBL={view:'Homework library',allocate:'Allocate homework',marking:'Marking',notes:'Add notes',ngroups:'Add notes groups',nallocate:'Allocate notes',overview:'Homework overview',noverview:'Notes overview',sgroups:'Add groups',sstudents:'Add student',sarchived:'Archived students'},grp=(tab==='students'&&(tab='sstudents'),Object.keys(GRP)).find(g=>GRP[g].includes(tab));
   const t=el('div',{class:'tabs'},[['g:overview','Overview'],['g:students','Students'],['g:homework','Homework'],['g:notes','Notes'],['pics','Files'],['backup','Backup']].map(k=>{const isG=k[0].startsWith('g:');const on=isG?grp===k[0].slice(2):(!grp&&tab===k[0]);return el('button',{'aria-pressed':on?'true':'false',onclick:()=>{if(isG){const g=k[0].slice(2);tab=g==='overview'?'overview':(GRP[g].includes(store('lg_'+g))?store('lg_'+g):GRP[g][0])}else tab=k[0];renderTeacher()}},k[1])}));
   const sub=grp?el('div',{class:'tabs sub'},el('span',{class:'lbl'},({homework:'Homework',notes:'Notes',overview:'Overview',students:'Students'}[grp])+' ▸'),GRP[grp].map(k=>el('button',{'aria-pressed':tab===k?'true':'false',style:'padding:5px 12px;font-size:13.5px',onclick:()=>{tab=k;store('lg_'+grp,k);renderTeacher()}},LBL[k]))):null;
   const out=el('div',{});t.append(el('button',{class:'btn ghost sm',style:'margin-left:auto',onclick:renderTeacher},'↻ Refresh'),el('span',{class:'small',style:'align-self:center'},'Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));show(el('h1',{},'Lecturer'),t,...(sub?[sub]:[]),...(tab==='overview'?icard():[]),out,...(grp==='overview'?[instLink()]:[]));
-  ({overview:tOverview,students:tStudents,sgroups:tStudents,sstudents:tStudents,sarchived:tStudents,view:tView,allocate:tAllocate,marking:tMarking,pics:tPics,notes:tNotes,nallocate:tNAllocate,noverview:tNOverview,backup:tBackup})[tab](out);
+  ({overview:tOverview,students:tStudents,sgroups:tStudents,sstudents:tStudents,sarchived:tStudents,view:tView,allocate:tAllocate,marking:tMarking,pics:tPics,notes:tNotes,ngroups:tNGroups,nallocate:tNAllocate,noverview:tNOverview,backup:tBackup})[tab](out);
   if(FOCUS){const f=FOCUS;let n=0;const iv=setInterval(()=>{const q=f.pid?'[data-pid="'+f.pid+'"]':'[data-sid="'+f.sid+'"]';const node=document.querySelector(q);if(node){clearInterval(iv);FOCUS=null;if(node.style.display==='none'){const b=node.previousElementSibling&&node.previousElementSibling.querySelector('button');if(b)b.click()}node.scrollIntoView({block:'start'});node.style.outline='3px solid #f5b400';node.style.outlineOffset='2px';setTimeout(()=>{node.style.outline=''},4000)}else if(++n>25){clearInterval(iv);FOCUS=null}},200)}
 }
 async function tView(out){
