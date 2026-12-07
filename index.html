@@ -128,7 +128,7 @@ function studentHome(){
     if(error||!data){store('code',null);CODE=null;return studentLogin(error?(lockMsg(error)||'Something went wrong. Please try again.'):'That code was not recognised.')}
     ME=data;ME.homework.forEach(h=>{if(h.status==='draft'){h.draft=true;h.status='todo'}});$hdr.append(el('span',{class:'small',style:'color:#fff'},ME.name+'  '),el('button',{class:'lnk',onclick:()=>{store('code',null);studentHome()}},'Sign out'));
     const rows=ME.homework.length?ME.homework.map(h=>el('div',{class:'hwrow'},
-      el('div',{},el('b',{},'Homework '+h.id.replace('HW','')+': '+h.title),el('div',{class:'meta'},'Stage '+h.year)),
+      el('div',{},el('b',{},'Homework '+h.id.replace('HW','')+': '+h.title),el('div',{class:'meta'},hwStage(h.year))),
       el('div',{},el('span',{class:'pill '+(h.status==='todo'?'todo':h.status==='submitted'?'sub':'done')},h.status==='todo'?(h.draft?'In progress (saved)':'To do'):h.status==='submitted'?'Submitted, awaiting marking':'Marked'),' ',
         el('button',{class:'btn sm '+(h.status==='todo'?'':'ghost'),onclick:()=>openHw(h)},h.status==='todo'?(h.draft?'Continue':'Start'):h.status==='submitted'?'View':'See marks')))):[el('p',{class:'meta'},'No homework is open right now.')];
     const hwView=()=>[el('p',{class:'meta'},'You have one attempt at each homework. Marks and correct answers appear after your lecturer has marked it.'),el('div',{class:'card'},rows)];
@@ -421,6 +421,7 @@ function notesView(NT){
   return [el('p',{class:'meta'},'Press View to read a note, Download to keep a copy, or Print to open it ready to print. To open a note you will be asked for a password: type the password your lecturer gave you. You can print the notes, but you cannot copy text from them.'),
     ...stagesOf(NT).map(s=>el('div',{class:'card'},el('h2',{},(NT.find(n=>n.stage===s)||{}).stage_name||'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
 }
+function hwStage(y){return y===4?'Psychology':'Stage '+y}
 function renderTeacher(){
   const GRP={overview:['overview','noverview'],students:['sgroups','sstudents','sarchived'],homework:['view','allocate','marking'],notes:['notes','ngroups','nallocate']},LBL={view:'Homework library',allocate:'Allocate homework',marking:'Marking',notes:'Add notes',ngroups:'Add notes groups',nallocate:'Allocate notes',overview:'Homework overview',noverview:'Notes overview',sgroups:'Add groups',sstudents:'Add student',sarchived:'Archived students'},grp=(tab==='students'&&(tab='sstudents'),Object.keys(GRP)).find(g=>GRP[g].includes(tab));
   const t=el('div',{class:'tabs'},[['g:overview','Overview'],['g:students','Students'],['g:homework','Homework'],['g:notes','Notes'],['pics','Files'],['backup','Backup']].map(k=>{const isG=k[0].startsWith('g:');const on=isG?grp===k[0].slice(2):(!grp&&tab===k[0]);return el('button',{'aria-pressed':on?'true':'false',onclick:()=>{if(isG){const g=k[0].slice(2);tab=g==='overview'?'overview':(GRP[g].includes(store('lg_'+g))?store('lg_'+g):GRP[g][0])}else tab=k[0];renderTeacher()}},k[1])}));
@@ -432,7 +433,7 @@ function renderTeacher(){
 async function tView(out){
   const {data:hw}=await sb.from('homework').select('id,title,year,spec').order('id');
   if(!hw||!hw.length)return out.append(el('div',{class:'card'},'No homework yet.'));
-  const pick=el('select',{},hw.map(h=>el('option',{value:h.id},h.id+' (Stage '+h.year+'): '+h.title)));
+  const pick=el('select',{},hw.map(h=>el('option',{value:h.id},h.id+' ('+hwStage(h.year)+'): '+h.title)));
   if(store('viewhw'))pick.value=store('viewhw');
   const gchk=el('input',{type:'checkbox'});const view=el('div',{});
   const draw=async()=>{store('viewhw',pick.value);const h=hw.find(x=>x.id===pick.value);if(!h)return;const gm=gchk.checked?await getGuides(h.id):{};
