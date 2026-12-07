@@ -312,12 +312,14 @@ function tBackup(out){
 }
 let NMSG=null;
 const nfmt=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+function stagesOf(a){return [...new Set((a||[]).map(n=>n.stage))].sort((x,y)=>x-y)}
+function stageOpts(a){const mx=Math.max(2,...stagesOf(a));return Array.from({length:mx+1},(_,i)=>[String(i+1),'Stage '+(i+1)+(i+1>mx?' (new)':'')])}
 async function tNotes(out){
   const [{data:nt,error},{data:na}]=await Promise.all([sb.from('notes').select('*').order('stage').order('sort'),sb.from('note_assignments').select('note_id')]);
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));
   const cnt={};(na||[]).forEach(a=>cnt[a.note_id]=(cnt[a.note_id]||0)+1);
   const file=el('input',{type:'file',accept:'application/pdf',multiple:'multiple'});
-  const stg=el('select',{},[['auto','Work it out from the file number (under 20 is Stage 1, 20 and over is Stage 2)'],['1','Stage 1'],['2','Stage 2']].map(x=>el('option',{value:x[0]},x[1])));
+  const stg=el('select',{},[['auto','Work it out from the file number (under 20 is Stage 1, 20 and over is Stage 2)'],...stageOpts(nt)].map(x=>el('option',{value:x[0]},x[1])));
   const st=el('div',{class:'small',style:'margin-top:8px'});
   let btn;
   const go=async()=>{const fs=[...file.files];if(!fs.length){st.className='err';st.textContent='Choose one or more PDF files first.';return}
@@ -343,10 +345,10 @@ async function tNotes(out){
     const {error}=await sb.from('notes').delete().eq('id',n.id);error?alert('Could not delete: '+error.message):renderTeacher()};
   out.append(el('div',{class:'card'},el('h2',{},'Add notes'),el('p',{class:'small'},'Choose your protected PDFs (you can select many at once). Each file keeps its own name as the title, so keep the number at the start, for example “03 Enzymes.pdf”. A note with the same title as one already here is skipped.'),el('div',{},file),el('div',{style:'margin-top:8px'},el('label',{class:'small'},'Stage '),stg),el('div',{class:'bar'},btn),st,msgBox));
   if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
-  [1,2].forEach(s=>{const rows=nt.filter(n=>n.stage===s);if(!rows.length)return;
+  stagesOf(nt).forEach(s=>{const rows=nt.filter(n=>n.stage===s);if(!rows.length)return;
     out.append(el('div',{class:'card tw'},el('h2',{},'Stage '+s+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Stage'),el('th',{},'')),
       rows.map(n=>el('tr',{},el('td',{},n.title,' ',el('button',{class:'lnk',style:'text-decoration:none',title:'Rename',onclick:()=>rename(n)},'✎')),el('td',{class:'small'},n.size?nfmt(n.size):''),el('td',{class:'small'},(cnt[n.id]||0)+' student'+((cnt[n.id]||0)===1?'':'s')),
-        el('td',{},(()=>{const sel=el('select',{},[['1','1'],['2','2']].map(x=>el('option',{value:x[0]},x[1])));sel.value=String(n.stage);sel.addEventListener('change',()=>restage(n,sel.value));return sel})()),
+        el('td',{},(()=>{const sel=el('select',{},stageOpts(nt).map(x=>[x[0],x[1].replace('Stage ','')]).map(x=>el('option',{value:x[0]},x[1])));sel.value=String(n.stage);sel.addEventListener('change',()=>restage(n,sel.value));return sel})()),
         el('td',{},el('button',{class:'btn ghost sm',onclick:()=>view(n)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>del(n)},'Delete')))))))});
 }
 async function tNAllocate(out){
@@ -371,8 +373,8 @@ async function tNAllocate(out){
             return el('div',{},el('label',{},cb,' ',s.name,A.get(s.id+'|'+n)?'  (opened)':''))}))}))}
     else{const s=selS.value;const allIds=nt.map(n=>n.id);
       const stageIds=k=>nt.filter(n=>n.stage===k).map(n=>n.id);
-      const head=el('div',{class:'card'},el('div',{class:'bar'},el('button',{class:'btn sm',onclick:()=>set([s],stageIds(1),true)},'Give all Stage 1'),el('button',{class:'btn sm',onclick:()=>set([s],stageIds(2),true)},'Give all Stage 2'),el('button',{class:'btn sm',onclick:()=>set([s],allIds,true)},'Give everything'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],allIds)},'Take back everything')));
-      body.replaceChildren(head,...[1,2].filter(k=>stageIds(k).length).map(k=>el('div',{class:'card'},el('h2',{},'Stage '+k),el('div',{class:'bar'},el('button',{class:'btn ghost sm',onclick:()=>set([s],stageIds(k),true)},'Give all in this stage'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],stageIds(k))},'Take back all in this stage')),
+      const head=el('div',{class:'card'},el('div',{class:'bar'},...stagesOf(nt).map(k=>el('button',{class:'btn sm',onclick:()=>set([s],stageIds(k),true)},'Give all Stage '+k)),el('button',{class:'btn sm',onclick:()=>set([s],allIds,true)},'Give everything'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],allIds)},'Take back everything')));
+      body.replaceChildren(head,...stagesOf(nt).map(k=>el('div',{class:'card'},el('h2',{},'Stage '+k),el('div',{class:'bar'},el('button',{class:'btn ghost sm',onclick:()=>set([s],stageIds(k),true)},'Give all in this stage'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],stageIds(k))},'Take back all in this stage')),
         nt.filter(n=>n.stage===k).map(n=>{const cb=el('input',{type:'checkbox'});cb.checked=A.has(s+'|'+n.id);cb.addEventListener('change',()=>cb.checked?set([s],[n.id],true):takeBack([s],[n.id]));
           return el('div',{},el('label',{},cb,' ',n.title,A.get(s+'|'+n.id)?'  (opened)':''))}))))}};
   const upd=()=>{selN.style.display=mode.value==='note'?'':'none';selS.style.display=mode.value==='student'?'':'none';draw()};
@@ -384,7 +386,7 @@ async function tNOverview(out){
   if(!nt||!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add them on the Notes library tab.'));
   if(!st||!st.length)return out.append(el('div',{class:'card'},'No students yet. Add them on the Students tab.'));
   const A=new Map((na||[]).map(a=>[a.student_id+'|'+a.note_id,a.opened_at]));
-  const rows=[];[1,2].forEach(k=>{const r=nt.filter(n=>n.stage===k);if(!r.length)return;rows.push(el('tr',{},el('td',{colspan:String(st.length+1),style:'text-align:left;font-weight:600;background:var(--field)'},'Stage '+k)));
+  const rows=[];stagesOf(nt).forEach(k=>{const r=nt.filter(n=>n.stage===k);if(!r.length)return;rows.push(el('tr',{},el('td',{colspan:String(st.length+1),style:'text-align:left;font-weight:600;background:var(--field)'},'Stage '+k)));
     r.forEach(n=>rows.push(el('tr',{},el('td',{title:'Open '+n.title+' in Allocate notes',style:'cursor:pointer;text-decoration:underline',onclick:()=>{store('nsel',n.id);tab='nallocate';renderTeacher()}},n.title),st.map(s=>{const k2=s.id+'|'+n.id;const g=A.has(k2),o=g&&A.get(k2);return el('td',{class:o?'st-m':(g?'st-s':'')},o?'✓ opened':(g?'given':'–'))}))))});
   const tot=el('tr',{},el('td',{style:'font-weight:600'},'Notes given'),st.map(s=>el('td',{class:'small'},String(nt.filter(n=>A.has(s.id+'|'+n.id)).length)+' of '+nt.length)));
   out.append(el('div',{class:'card tw ov'},el('table',{},el('tr',{},el('th',{},'Notes'),st.map(s=>el('th',{},s.name))),rows,tot)),
@@ -403,7 +405,7 @@ function notesView(NT){
   const row=n=>{const pill=n.opened?null:el('span',{class:'pill todo',style:'margin-left:8px'},'New');
     return el('div',{class:'hwrow'},el('div',{},el('b',{},n.title),pill),el('div',{},el('button',{class:'btn sm',onclick:()=>go(n,false,pill)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,true,pill)},'Download'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,false,pill,true)},'Print')))};
   return [el('p',{class:'meta'},'Press View to read a note, Download to keep a copy, or Print to open it ready to print. To open a note you will be asked for a password: type the password your lecturer gave you. You can print the notes, but you cannot copy text from them.'),
-    ...[1,2].filter(s=>NT.some(n=>n.stage===s)).map(s=>el('div',{class:'card'},el('h2',{},'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
+    ...stagesOf(NT).map(s=>el('div',{class:'card'},el('h2',{},'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
 }
 function renderTeacher(){
   const GRP={overview:['overview','noverview'],students:['sgroups','sstudents','sarchived'],homework:['view','allocate','marking'],notes:['notes','nallocate']},LBL={view:'Homework library',allocate:'Allocate homework',marking:'Marking',notes:'Notes library',nallocate:'Allocate notes',overview:'Homework overview',noverview:'Notes overview',sgroups:'Groups',sstudents:'Add student',sarchived:'Archived students'},grp=(tab==='students'&&(tab='sstudents'),Object.keys(GRP)).find(g=>GRP[g].includes(tab));
