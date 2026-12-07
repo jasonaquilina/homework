@@ -92,7 +92,7 @@ const FAQ=[
 ["How do I install Biology Lessons on an Android phone?","Open the Biology Lessons website in Chrome. Tap the three dots in the top right corner, then tap Install app and confirm. If you only see Add to home screen, tap that instead. Biology Lessons now appears on your home screen and in your app list. Open it from there from now on."],
 ["I installed the app but it asks for my code.","That is normal. Type your personal code and press Continue, the same as on the website. The app and the website show the same homework and notes. If the app opens the wrong page, delete it and install it again from the Biology Lessons website."],
 ["Where are my notes?","After you sign in, your home screen has four tabs at the top: Homework, My notes, Send a file and Help. Notes your lecturer has given you are on the My notes tab. You only see notes your lecturer has given you. A note marked New has not been opened yet. If you are expecting notes and the tab is empty, contact your lecturer."],
-["How do I open or download my notes?","On the My notes tab, press View to read a note, or Download to save a copy on your device. Your device asks for a password. Type the password your lecturer gave you, and press OK. You can print the notes."],
+["How do I open or download my notes?","On the My notes tab, press View to read a note, or Download to save a copy on your device. Your device asks for a password. Type the password your lecturer gave you, and press OK. To print a note, press Print instead, enter the password, then use the Print button in the viewer (on a phone, use Share, then Print)."],
 ["Why can I not copy text from my notes?","The notes are protected. You can read and print them, but you cannot copy or extract the text or pictures from them."],
 ["A note will not open.","Check your internet connection and try again. If a new tab does not open, allow pop-ups for this site, or tap the Tap here to open link that appears under the list. If it asks for a password, type the password your lecturer gave you. If it still does not open, contact your lecturer."],
 ["Something else is not working.","Contact Jason Aquilina at jasonaquilina@gmail.com. Tell him your name, which homework or note it is, and what you saw on the screen."],
@@ -393,16 +393,16 @@ async function tNOverview(out){
 function notesView(NT){
   if(!NT.length)return [el('div',{class:'card'},el('p',{class:'meta'},'No notes have been shared with you yet. When your lecturer gives you notes, they will appear here.'))];
   const st=el('div',{class:'small',style:'margin-top:8px'});
-  const go=async(n,dl,pill)=>{st.className='small';st.textContent='Opening '+n.title+'...';const w=dl?null:window.open('','_blank');
+  const go=async(n,dl,pill,pr)=>{st.className='small';st.textContent='Opening '+n.title+'...';const w=dl?null:window.open('','_blank');
     try{const r=await fetch(SB_URL+'/functions/v1/my-file',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({code:CODE,note:n.id,dl:!!dl})});const j=await r.json();if(!j.ok)throw 0;
       n.opened=true;if(pill)pill.remove();
       if(dl){location.href=j.url;st.textContent='Downloading '+n.title+'...'}
-      else if(w&&!w.closed){w.location.href=j.url;st.textContent=''}
-      else st.replaceChildren(el('a',{href:j.url,target:'_blank',rel:'noopener',style:'font-weight:600'},'Tap here to open '+n.title))}
+      else if(w&&!w.closed){w.location.href=j.url;st.textContent=pr?'Enter the password, then press the Print button in the viewer. On a phone, use Share, then Print.':''}
+      else st.replaceChildren(el('a',{href:j.url,target:'_blank',rel:'noopener',style:'font-weight:600'},'Tap here to open '+n.title),pr?el('div',{},'Enter the password, then press the Print button in the viewer. On a phone, use Share, then Print.'):'')}
     catch(_){if(w)w.close();st.className='err';st.textContent='Could not open that file. Please check your connection and try again.'}};
   const row=n=>{const pill=n.opened?null:el('span',{class:'pill todo',style:'margin-left:8px'},'New');
-    return el('div',{class:'hwrow'},el('div',{},el('b',{},n.title),pill),el('div',{},el('button',{class:'btn sm',onclick:()=>go(n,false,pill)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,true,pill)},'Download')))};
-  return [el('p',{class:'meta'},'Press View to read a note, or Download to keep a copy. To open a note you will be asked for a password: type the password your lecturer gave you. You can print the notes, but you cannot copy text from them.'),
+    return el('div',{class:'hwrow'},el('div',{},el('b',{},n.title),pill),el('div',{},el('button',{class:'btn sm',onclick:()=>go(n,false,pill)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,true,pill)},'Download'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,false,pill,true)},'Print')))};
+  return [el('p',{class:'meta'},'Press View to read a note, Download to keep a copy, or Print to open it ready to print. To open a note you will be asked for a password: type the password your lecturer gave you. You can print the notes, but you cannot copy text from them.'),
     ...[1,2].filter(s=>NT.some(n=>n.stage===s)).map(s=>el('div',{class:'card'},el('h2',{},'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
 }
 function renderTeacher(){
