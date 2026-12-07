@@ -294,7 +294,7 @@ function tBackup(out){
   const inc=el('input',{type:'checkbox'}),st=el('div',{class:'small',style:'margin-top:10px'});
   const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
   const go=async()=>{st.className='small';st.textContent='Collecting data...';
-    try{const T=['students','groups','homework','assignments','submissions','drafts','comment_snippets','notes','note_assignments'],o={exported_at:new Date().toISOString()};
+    try{const T=['students','groups','homework','assignments','submissions','drafts','comment_snippets','notes','note_assignments','note_stages'],o={exported_at:new Date().toISOString()};
       for(const t of T){const {data,error}=await sb.from(t).select('*');if(error)throw new Error(t+': '+error.message);o[t]=data}
       if(inc.checked){o.drawings={};const ps=[...new Set((o.submissions||[]).flatMap(x=>x.photo_paths||[]))];let i=0;for(const p of ps){i++;st.textContent='Downloading drawings '+i+' of '+ps.length+'...';const {data,error}=await sb.storage.from('drawings').download(p);if(!error&&data)o.drawings[p]=await b2d(data)}}
       const bl=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='biology-homework-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();
@@ -313,13 +313,26 @@ function tBackup(out){
 let NMSG=null;
 const nfmt=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 function stagesOf(a){return [...new Set((a||[]).map(n=>n.stage))].sort((x,y)=>x-y)}
-function stageOpts(a){const mx=Math.max(2,...stagesOf(a));return Array.from({length:mx+1},(_,i)=>[String(i+1),'Stage '+(i+1)+(i+1>mx?' (new)':'')])}
-async function tNotes(out){
+let NSN={};
+const sname=k=>NSN[k]||('Stage '+k);
+async function loadStageNames(){const {data}=await sb.from('note_stages').select('*');NSN={};(data||[]).forEach(r=>{NSN[r.stage]=r.name});}
+function allStages(a){return [...new Set([...stagesOf(a),...Object.keys(NSN).map(Number),1,2])].sort((x,y)=>x-y)}
+function stageOpts(a){return allStages(a).map(k=>[String(k),sname(k)])}
+function grpCard(nt){
+  const L=allStages(nt);const cnt=k=>nt.filter(n=>n.stage===k).length;
+  const inp=el('input',{type:'text',placeholder:'New group name (e.g. Cell biology)'}),msg=el('div');
+  const add=async()=>{const n=inp.value.trim();if(!n)return;const k=Math.max(2,...L)+1;const {error}=await sb.from('note_stages').insert({stage:k,name:n});error?msg.replaceChildren(el('div',{class:'err'},'Could not add: '+error.message)):renderTeacher()};
+  const ren=async k=>{const v=prompt('New name for '+sname(k)+':',sname(k));if(v===null)return;const n=v.trim();if(!n)return;const {error}=await sb.from('note_stages').upsert({stage:k,name:n});error?alert('Could not rename: '+error.message):renderTeacher()};
+  const del=async k=>{if(cnt(k)){alert('This group still has '+cnt(k)+' note(s). Move or delete them first.');return}if(!confirm('Remove the group '+sname(k)+'?'))return;const {error}=await sb.from('note_stages').delete().eq('stage',k);error?alert('Could not remove: '+error.message):renderTeacher()};
+  return el('div',{class:'card'},el('h2',{},'Note groups'),el('p',{class:'small'},'Notes are given to students by group. Rename a group, or add a new one, then choose it when you add or move notes.'),el('div',{},inp,' ',el('button',{class:'btn',onclick:add},'Add group')),msg,
+    el('div',{style:'margin-top:12px'},L.map(k=>el('div',{style:'display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)'},el('span',{style:'font-weight:600'},sname(k)),el('span',{class:'small'},'('+cnt(k)+(cnt(k)===1?' note':' notes')+')'),el('button',{class:'lnk',style:'color:var(--muted);text-decoration:none',title:'Rename group',onclick:()=>ren(k)},'\u270E'),k>2?el('button',{class:'lnk',style:'color:var(--muted);text-decoration:none',title:'Remove group',onclick:()=>del(k)},'\u2715'):null))))
+}
+async function tNotes(out){await loadStageNames();
   const [{data:nt,error},{data:na}]=await Promise.all([sb.from('notes').select('*').order('stage').order('sort'),sb.from('note_assignments').select('note_id')]);
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));
   const cnt={};(na||[]).forEach(a=>cnt[a.note_id]=(cnt[a.note_id]||0)+1);
   const file=el('input',{type:'file',accept:'application/pdf',multiple:'multiple'});
-  const stg=el('select',{},[['auto','Work it out from the file number (under 20 is Stage 1, 20 and over is Stage 2)'],...stageOpts(nt)].map(x=>el('option',{value:x[0]},x[1])));
+  const stg=el('select',{},[['auto','Work it out from the file number (under 20 goes to '+sname(1)+', 20 and over to '+sname(2)+')'],...stageOpts(nt)].map(x=>el('option',{value:x[0]},x[1])));
   const st=el('div',{class:'small',style:'margin-top:8px'});
   let btn;
   const go=async()=>{const fs=[...file.files];if(!fs.length){st.className='err';st.textContent='Choose one or more PDF files first.';return}
@@ -343,21 +356,21 @@ async function tNotes(out){
   const del=async n=>{const c=cnt[n.id]||0;if(!confirm('Delete "'+n.title+'"?'+(c?' It will be taken away from '+c+' student'+(c===1?'':'s')+'.':'')+' The file is removed from the app and cannot be brought back (your own copy on your computer is not affected).'))return;
     const a=await sb.storage.from('notes').remove([n.path]);if(a.error){alert('Could not delete the file: '+a.error.message);return}
     const {error}=await sb.from('notes').delete().eq('id',n.id);error?alert('Could not delete: '+error.message):renderTeacher()};
-  out.append(el('div',{class:'card'},el('h2',{},'Add notes'),el('p',{class:'small'},'Choose your protected PDFs (you can select many at once). Each file keeps its own name as the title, so keep the number at the start, for example “03 Enzymes.pdf”. A note with the same title as one already here is skipped.'),el('div',{},file),el('div',{style:'margin-top:8px'},el('label',{class:'small'},'Stage '),stg),el('div',{class:'bar'},btn),st,msgBox));
-  if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
+  out.append(el('div',{class:'card'},el('h2',{},'Add notes'),el('p',{class:'small'},'Choose your protected PDFs (you can select many at once). Each file keeps its own name as the title, so keep the number at the start, for example “03 Enzymes.pdf”. A note with the same title as one already here is skipped.'),el('div',{},file),el('div',{style:'margin-top:8px'},el('label',{class:'small'},'Group '),stg),el('div',{class:'bar'},btn),st,msgBox));
+  out.append(grpCard(nt));if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
   stagesOf(nt).forEach(s=>{const rows=nt.filter(n=>n.stage===s);if(!rows.length)return;
-    out.append(el('div',{class:'card tw'},el('h2',{},'Stage '+s+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Stage'),el('th',{},'')),
+    out.append(el('div',{class:'card tw'},el('h2',{},sname(s)+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Stage'),el('th',{},'')),
       rows.map(n=>el('tr',{},el('td',{},n.title,' ',el('button',{class:'lnk',style:'text-decoration:none',title:'Rename',onclick:()=>rename(n)},'✎')),el('td',{class:'small'},n.size?nfmt(n.size):''),el('td',{class:'small'},(cnt[n.id]||0)+' student'+((cnt[n.id]||0)===1?'':'s')),
-        el('td',{},(()=>{const sel=el('select',{},stageOpts(nt).map(x=>[x[0],x[1].replace('Stage ','')]).map(x=>el('option',{value:x[0]},x[1])));sel.value=String(n.stage);sel.addEventListener('change',()=>restage(n,sel.value));return sel})()),
+        el('td',{},(()=>{const sel=el('select',{},stageOpts(nt).map(x=>el('option',{value:x[0]},x[1])));sel.value=String(n.stage);sel.addEventListener('change',()=>restage(n,sel.value));return sel})()),
         el('td',{},el('button',{class:'btn ghost sm',onclick:()=>view(n)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>del(n)},'Delete')))))))});
 }
-async function tNAllocate(out){
+async function tNAllocate(out){await loadStageNames();
   const [{data:nt},{data:st},{data:na}]=await Promise.all([sb.from('notes').select('id,title,stage,sort').order('stage').order('sort'),sb.from('students').select('id,name,grp').eq('archived',false).order('name'),sb.from('note_assignments').select('student_id,note_id,opened_at')]);
   if(!nt||!nt.length||!st||!st.length)return out.append(el('div',{class:'card'},'Add students and upload notes first.'));
   const A=new Map((na||[]).map(a=>[a.student_id+'|'+a.note_id,a.opened_at]));
   const msg=el('div',{class:'small'}),body=el('div');
   const mode=el('select',{},[['note','By note: pick a note, then choose students or groups'],['student','By student: pick a student, then choose notes']].map(x=>el('option',{value:x[0]},x[1])));
-  const selN=el('select',{},nt.map(n=>el('option',{value:n.id},'Stage '+n.stage+': '+n.title))),selS=el('select',{},st.map(s=>el('option',{value:s.id},s.name+(s.grp?' ('+s.grp+')':''))));
+  const selN=el('select',{},nt.map(n=>el('option',{value:n.id},sname(n.stage)+': '+n.title))),selS=el('select',{},st.map(s=>el('option',{value:s.id},s.name+(s.grp?' ('+s.grp+')':''))));
   if(store('nsel')&&nt.some(n=>n.id===store('nsel')))selN.value=store('nsel');
   const set=async(sids,nids,on)=>{if(!sids.length||!nids.length)return;msg.className='small';msg.textContent='Saving...';
     let r;if(on){const rows=[];sids.forEach(s=>nids.forEach(n=>{if(!A.has(s+'|'+n))rows.push({student_id:s,note_id:n})}));r=rows.length?await sb.from('note_assignments').upsert(rows,{onConflict:'student_id,note_id',ignoreDuplicates:true}):{}}
@@ -373,20 +386,20 @@ async function tNAllocate(out){
             return el('div',{},el('label',{},cb,' ',s.name,A.get(s.id+'|'+n)?'  (opened)':''))}))}))}
     else{const s=selS.value;const allIds=nt.map(n=>n.id);
       const stageIds=k=>nt.filter(n=>n.stage===k).map(n=>n.id);
-      const head=el('div',{class:'card'},el('div',{class:'bar'},...stagesOf(nt).map(k=>el('button',{class:'btn sm',onclick:()=>set([s],stageIds(k),true)},'Give all Stage '+k)),el('button',{class:'btn sm',onclick:()=>set([s],allIds,true)},'Give everything'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],allIds)},'Take back everything')));
-      body.replaceChildren(head,...stagesOf(nt).map(k=>el('div',{class:'card'},el('h2',{},'Stage '+k),el('div',{class:'bar'},el('button',{class:'btn ghost sm',onclick:()=>set([s],stageIds(k),true)},'Give all in this stage'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],stageIds(k))},'Take back all in this stage')),
+      const head=el('div',{class:'card'},el('div',{class:'bar'},...stagesOf(nt).map(k=>el('button',{class:'btn sm',onclick:()=>set([s],stageIds(k),true)},'Give all '+sname(k))),el('button',{class:'btn sm',onclick:()=>set([s],allIds,true)},'Give everything'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],allIds)},'Take back everything')));
+      body.replaceChildren(head,...stagesOf(nt).map(k=>el('div',{class:'card'},el('h2',{},sname(k)),el('div',{class:'bar'},el('button',{class:'btn ghost sm',onclick:()=>set([s],stageIds(k),true)},'Give all in this stage'),el('button',{class:'btn ghost sm',onclick:()=>takeBack([s],stageIds(k))},'Take back all in this stage')),
         nt.filter(n=>n.stage===k).map(n=>{const cb=el('input',{type:'checkbox'});cb.checked=A.has(s+'|'+n.id);cb.addEventListener('change',()=>cb.checked?set([s],[n.id],true):takeBack([s],[n.id]));
           return el('div',{},el('label',{},cb,' ',n.title,A.get(s+'|'+n.id)?'  (opened)':''))}))))}};
   const upd=()=>{selN.style.display=mode.value==='note'?'':'none';selS.style.display=mode.value==='student'?'':'none';draw()};
   mode.addEventListener('change',upd);selN.addEventListener('change',draw);selS.addEventListener('change',draw);
   out.append(el('div',{class:'card'},el('h2',{},'Allocate notes'),mode,el('div',{style:'margin-top:8px'},selN,selS),el('p',{class:'small'},'Tick the students who should see a note. Students only ever see notes you have given them. You can take a note back at any time.'),msg),body);upd();
 }
-async function tNOverview(out){
+async function tNOverview(out){await loadStageNames();
   const [{data:nt},{data:st},{data:na}]=await Promise.all([sb.from('notes').select('id,title,stage,sort').order('stage').order('sort'),sb.from('students').select('id,name').eq('archived',false).order('created_at',{ascending:false}),sb.from('note_assignments').select('student_id,note_id,opened_at')]);
   if(!nt||!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add them on the Notes library tab.'));
   if(!st||!st.length)return out.append(el('div',{class:'card'},'No students yet. Add them on the Students tab.'));
   const A=new Map((na||[]).map(a=>[a.student_id+'|'+a.note_id,a.opened_at]));
-  const rows=[];stagesOf(nt).forEach(k=>{const r=nt.filter(n=>n.stage===k);if(!r.length)return;rows.push(el('tr',{},el('td',{colspan:String(st.length+1),style:'text-align:left;font-weight:600;background:var(--field)'},'Stage '+k)));
+  const rows=[];stagesOf(nt).forEach(k=>{const r=nt.filter(n=>n.stage===k);if(!r.length)return;rows.push(el('tr',{},el('td',{colspan:String(st.length+1),style:'text-align:left;font-weight:600;background:var(--field)'},sname(k))));
     r.forEach(n=>rows.push(el('tr',{},el('td',{title:'Open '+n.title+' in Allocate notes',style:'cursor:pointer;text-decoration:underline',onclick:()=>{store('nsel',n.id);tab='nallocate';renderTeacher()}},n.title),st.map(s=>{const k2=s.id+'|'+n.id;const g=A.has(k2),o=g&&A.get(k2);return el('td',{class:o?'st-m':(g?'st-s':'')},o?'✓ opened':(g?'given':'–'))}))))});
   const tot=el('tr',{},el('td',{style:'font-weight:600'},'Notes given'),st.map(s=>el('td',{class:'small'},String(nt.filter(n=>A.has(s.id+'|'+n.id)).length)+' of '+nt.length)));
   out.append(el('div',{class:'card tw ov'},el('table',{},el('tr',{},el('th',{},'Notes'),st.map(s=>el('th',{},s.name))),rows,tot)),
@@ -405,7 +418,7 @@ function notesView(NT){
   const row=n=>{const pill=n.opened?null:el('span',{class:'pill todo',style:'margin-left:8px'},'New');
     return el('div',{class:'hwrow'},el('div',{},el('b',{},n.title),pill),el('div',{},el('button',{class:'btn sm',onclick:()=>go(n,false,pill)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,true,pill)},'Download'),' ',el('button',{class:'btn ghost sm',onclick:()=>go(n,false,pill,true)},'Print')))};
   return [el('p',{class:'meta'},'Press View to read a note, Download to keep a copy, or Print to open it ready to print. To open a note you will be asked for a password: type the password your lecturer gave you. You can print the notes, but you cannot copy text from them.'),
-    ...stagesOf(NT).map(s=>el('div',{class:'card'},el('h2',{},'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
+    ...stagesOf(NT).map(s=>el('div',{class:'card'},el('h2',{},(NT.find(n=>n.stage===s)||{}).stage_name||'Stage '+s),NT.filter(n=>n.stage===s).map(row))),st];
 }
 function renderTeacher(){
   const GRP={overview:['overview','noverview'],students:['sgroups','sstudents','sarchived'],homework:['view','allocate','marking'],notes:['notes','nallocate']},LBL={view:'Homework library',allocate:'Allocate homework',marking:'Marking',notes:'Notes library',nallocate:'Allocate notes',overview:'Homework overview',noverview:'Notes overview',sgroups:'Groups',sstudents:'Add student',sarchived:'Archived students'},grp=(tab==='students'&&(tab='sstudents'),Object.keys(GRP)).find(g=>GRP[g].includes(tab));
