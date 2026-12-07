@@ -107,11 +107,12 @@ let DIP=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(
 window.addEventListener('appinstalled',()=>{DIP=null;document.querySelectorAll('.instcard').forEach(n=>n.remove())});
 function icard(){
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return [];
+  try{if(localStorage.getItem('hideinst')==='1')return []}catch(_){}
   const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua);
   const msg=el('div',{class:'small',style:'margin-top:8px'});
   const how=ios?'Tap the Share button at the bottom of Safari (the square with an arrow pointing up), then choose “Add to Home Screen”. This works in Safari only.':and?'Tap the three dots at the top right of Chrome, then choose “Install app” or “Add to Home screen”.':'In Chrome or Edge, open the browser menu (the three dots), then choose “Install Biology Lessons”. In Edge it is under Apps, then “Install this site as an app”.';
   const b=el('button',{class:'btn sm',onclick:async()=>{if(DIP){const p=DIP;DIP=null;try{p.prompt();await p.userChoice}catch(_){}msg.textContent='';return}msg.textContent=how}},'Install Biology Lessons on this device');
-  return [el('div',{class:'card instcard noprint'},el('b',{},'Get the app'),el('p',{class:'small',style:'margin:6px 0 0'},'Put Biology Lessons on your home screen so it opens like an app.'),el('div',{class:'bar'},b),msg)];
+  return [el('div',{class:'card instcard noprint'},el('b',{},'Get the app'),el('p',{class:'small',style:'margin:6px 0 0'},'Put Biology Lessons on your home screen so it opens like an app.'),el('div',{class:'bar'},b,el('button',{class:'lnk',onclick:e=>{try{localStorage.setItem('hideinst','1')}catch(_){}e.target.closest('.instcard').remove()}},'Hide this')),msg)];
 }
 let CODE=null,ME=null;
 function studentHome(){
