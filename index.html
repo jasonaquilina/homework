@@ -99,6 +99,16 @@ const tblView=(it,a)=>{if(typeof a==='string'&&a.trim())return el('div',{style:'
 const examBox=sec=>sec.exam?sec.exam.map(q=>el('div',{class:'exambox'},el('div',{style:'font-weight:700;margin-bottom:6px'},q.h),...q.lines.map(l=>el('p',{style:'margin:0 0 8px'},l)))):null;
 const figs=sec=>(sec.figs||[]).map(f=>el('figure',{style:'margin:10px 0'},el('img',{class:'photo',src:f.src,alt:f.caption||'Figure',style:'background:#fff;max-height:none;width:100%;max-width:1000px'}),f.caption?el('figcaption',{class:'small'},f.caption):null));
 function helpPanel(){return el('details',{class:'card faq noprint'},el('summary',{style:'cursor:pointer;font-weight:600'},'Help and common questions'),FAQ.map(x=>el('details',{},el('summary',{},x[0]),el('p',{class:'small'},x[1]))))}
+let DIP=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DIP=e});
+window.addEventListener('appinstalled',()=>{DIP=null;document.querySelectorAll('.instcard').forEach(n=>n.remove())});
+function icard(){
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return [];
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua);
+  const msg=el('div',{class:'small',style:'margin-top:8px'});
+  const how=ios?'Tap the Share button at the bottom of Safari (the square with an arrow pointing up), then choose “Add to Home Screen”. This works in Safari only.':and?'Tap the three dots at the top right of Chrome, then choose “Install app” or “Add to Home screen”.':'In Chrome or Edge, open the browser menu (the three dots), then choose “Install Biology Lessons”. In Edge it is under Apps, then “Install this site as an app”.';
+  const b=el('button',{class:'btn sm',onclick:async()=>{if(DIP){const p=DIP;DIP=null;try{p.prompt();await p.userChoice}catch(_){}msg.textContent='';return}msg.textContent=how}},'Install Biology Lessons on this device');
+  return [el('div',{class:'card instcard noprint'},el('b',{},'Get the app'),el('p',{class:'small',style:'margin:6px 0 0'},'Put Biology Lessons on your home screen so it opens like an app.'),el('div',{class:'bar'},b),msg)];
+}
 let CODE=null,ME=null;
 function studentHome(){
   $hdr.replaceChildren();
@@ -113,7 +123,7 @@ function studentHome(){
         el('button',{class:'btn sm '+(h.status==='todo'?'':'ghost'),onclick:()=>openHw(h)},h.status==='todo'?(h.draft?'Continue':'Start'):h.status==='submitted'?'View':'See marks')))):[el('p',{class:'meta'},'No homework is open right now.')];
     const hwView=()=>[el('p',{class:'meta'},'You have one attempt at each homework. Marks and correct answers appear after your lecturer has marked it.'),el('div',{class:'card'},rows),picCard()];
     sb.rpc('my_notes',{p_code:CODE}).then(({data:nd})=>{const NT=nd||[];const draw=()=>{const cur=store('stab')||'hw';const bar=el('div',{class:'tabs',style:'margin-bottom:12px'},[['hw','Homework'],['notes','My notes'+(NT.length?' ('+NT.length+')':'')]].map(k=>el('button',{'aria-pressed':cur===k[0]?'true':'false',onclick:()=>{store('stab',k[0]);draw()}},k[1])));
-      show(el('h1',{},'Hello, '+ME.name),bar,...(cur==='notes'?notesView(NT):hwView()),helpPanel())};draw()});
+      show(el('h1',{},'Hello, '+ME.name),bar,...icard(),...(cur==='notes'?notesView(NT):hwView()),helpPanel())};draw()});
   });
 }
 function picCard(){
@@ -168,7 +178,7 @@ function studentLogin(msg){
   inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
   show(el('h1',{},'Sign in'),el('p',{class:'meta'},'Type the personal code your lecturer gave you.'),el('div',{class:'notice'},NOTICE),
     el('div',{class:'card'},inp,el('div',{class:'bar'},el('button',{class:'btn',onclick:go},'Continue')),msg&&el('div',{class:'err'},msg)),
-    helpPanel(),el('p',{class:'small'},'This site stores your name, your answers and any photos you upload, so your lecturer can mark them. Nothing else is collected.'));
+    ...icard(),helpPanel(),el('p',{class:'small'},'This site stores your name, your answers and any photos you upload, so your lecturer can mark them. Nothing else is collected.'));
 }
 function openHw(h){
   sb.rpc('get_homework',{p_code:CODE,p_hw:h.id}).then(({data,error})=>{
@@ -267,7 +277,7 @@ function teacherLogin(msg){
   const e=el('input',{type:'email',placeholder:'Email',autocomplete:'username',style:'width:100%;max-width:320px'}),p=el('input',{type:'password',placeholder:'Password',autocomplete:'current-password',style:'width:100%;max-width:320px'});
   const go=async()=>{const {error}=await sb.auth.signInWithPassword({email:e.value.trim(),password:p.value});error?teacherLogin('Sign-in failed.'):teacherHome()};
   p.addEventListener('keydown',x=>{if(x.key==='Enter')go()});
-  show(el('h1',{},'Lecturer sign-in'),el('div',{class:'card'},el('div',{},e),el('div',{style:'margin-top:8px'},p),el('div',{class:'bar'},el('button',{class:'btn',onclick:go},'Sign in')),msg&&el('div',{class:'err'},msg)));
+  show(el('h1',{},'Lecturer sign-in'),el('div',{class:'card'},el('div',{},e),el('div',{style:'margin-top:8px'},p),el('div',{class:'bar'},el('button',{class:'btn',onclick:go},'Sign in')),msg&&el('div',{class:'err'},msg)),...icard());
 }
 
 function tBackup(out){
