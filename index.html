@@ -328,6 +328,7 @@ function grpCard(nt){
     el('div',{style:'margin-top:12px'},L.map(k=>el('div',{style:'display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)'},el('span',{style:'font-weight:600'},sname(k)),el('span',{class:'small'},'('+cnt(k)+(cnt(k)===1?' note':' notes')+')'),el('button',{class:'lnk',style:'color:var(--muted);text-decoration:none',title:'Rename group',onclick:()=>ren(k)},'\u270E'),k>2?el('button',{class:'lnk',style:'color:var(--muted);text-decoration:none',title:'Remove group',onclick:()=>del(k)},'\u2715'):null))))
 }
 async function tNGroups(out){await loadStageNames();const {data:nt,error}=await sb.from('notes').select('*').order('stage').order('sort');if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));out.append(grpCard(nt||[]))}
+async function moveNote(g,i,dir){const j=i+dir;if(j<0||j>=g.length)return;const o=g.slice();[o[i],o[j]]=[o[j],o[i]];const res=await Promise.all(o.map((x,p)=>sb.from('notes').update({sort:(p+1)*10}).eq('id',x.id)));const e=res.find(r=>r.error);if(e)alert('Could not move: '+e.error.message);else renderTeacher()}
 async function tNotes(out){await loadStageNames();
   const [{data:nt,error},{data:na}]=await Promise.all([sb.from('notes').select('*').order('stage').order('sort'),sb.from('note_assignments').select('note_id')]);
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));
@@ -361,7 +362,7 @@ async function tNotes(out){await loadStageNames();
   if(!nt.length)return out.append(el('div',{class:'card'},'No notes yet. Add your PDFs above.'));
   stagesOf(nt).forEach(s=>{const rows=nt.filter(n=>n.stage===s);if(!rows.length)return;
     out.append(el('div',{class:'card tw'},el('h2',{},sname(s)+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Title'),el('th',{},'Size'),el('th',{},'Given to'),el('th',{},'Group'),el('th',{},'')),
-      rows.map(n=>el('tr',{},el('td',{},n.title,' ',el('button',{class:'lnk',style:'text-decoration:none',title:'Rename',onclick:()=>rename(n)},'✎')),el('td',{class:'small'},n.size?nfmt(n.size):''),el('td',{class:'small'},(cnt[n.id]||0)+' student'+((cnt[n.id]||0)===1?'':'s')),
+      rows.map((n,ri)=>el('tr',{},el('td',{},n.title,' ',el('button',{class:'lnk',style:'text-decoration:none',title:'Rename',onclick:()=>rename(n)},'✎'),' ',el('button',{class:'lnk',style:'text-decoration:none;opacity:'+(ri?1:.25),title:'Move up',onclick:()=>moveNote(rows,ri,-1)},'▲'),el('button',{class:'lnk',style:'text-decoration:none;opacity:'+(ri<rows.length-1?1:.25),title:'Move down',onclick:()=>moveNote(rows,ri,1)},'▼')),el('td',{class:'small'},n.size?nfmt(n.size):''),el('td',{class:'small'},(cnt[n.id]||0)+' student'+((cnt[n.id]||0)===1?'':'s')),
         el('td',{},(()=>{const sel=el('select',{},stageOpts(nt).map(x=>el('option',{value:x[0]},x[1])));sel.value=String(n.stage);sel.addEventListener('change',()=>restage(n,sel.value));return sel})()),
         el('td',{},el('button',{class:'btn ghost sm',onclick:()=>view(n)},'View'),' ',el('button',{class:'btn ghost sm',onclick:()=>del(n)},'Delete')))))))});
 }
