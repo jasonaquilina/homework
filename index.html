@@ -482,7 +482,7 @@ function renderTeacher(){document.body.classList.add('lect');
 function ordHW(a){const K=x=>x==null?1e9:x;return (a||[]).filter(h=>!h.archived).sort((x,y)=>K(x.grp)-K(y.grp)||K(x.sort)-K(y.sort)||String(x.id).localeCompare(String(y.id),undefined,{numeric:true}))}
 const HBAND='background:#1f6f82;color:#fff;border-left:6px solid #f2c230;font-weight:700;font-size:15px;letter-spacing:.03em;padding:9px 14px;margin:0 0 10px';
 async function tHLibrary(out){await loadStageNames();
-  const [{data:h0,error},{data:sub},{data:asg}]=await Promise.all([sb.from('homework').select('id,title,year,archived,sort,grp').order('id'),sb.from('submissions').select('homework_id'),sb.from('assignments').select('homework_id')]);
+  const [{data:h0,error},{data:sub},{data:asg}]=await Promise.all([sb.from('homework').select('id,title,year,archived,sort,grp,spec').order('id'),sb.from('submissions').select('homework_id'),sb.from('assignments').select('homework_id')]);
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the homework: '+error.message)));
   const hw=ordHW(h0),nS={},nA={};
   (sub||[]).forEach(x=>{nS[x.homework_id]=(nS[x.homework_id]||0)+1});(asg||[]).forEach(x=>{nA[x.homework_id]=(nA[x.homework_id]||0)+1});
@@ -500,9 +500,9 @@ async function tHLibrary(out){await loadStageNames();
   const keys=[...new Set(hw.map(h=>h.grp==null?'':String(h.grp)))].sort((a,b)=>(a===''?1e9:+a)-(b===''?1e9:+b));
   out.append(el('div',{class:'card'},el('p',{class:'small',style:'margin:0'},'Press a homework name to view it. Use the Group list to file it under one of your note groups. Archive hides a homework from students and from Allocate and the Overview, and keeps all marks. A homework can only be deleted when nobody has submitted it.')));
   keys.forEach(k=>{const rows=hw.filter(h=>(h.grp==null?'':String(h.grp))===k);
-    out.append(el('div',{class:'card tw'},el('h2',{style:HBAND},(k===''?'No group':sname(+k))+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Homework'),el('th',{},'Given to'),el('th',{},'Submitted'),el('th',{},'Group'),el('th',{},'')),
+    out.append(el('div',{class:'card tw'},el('h2',{style:HBAND},(k===''?'No group':sname(+k))+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Homework'),el('th',{},'Total marks'),el('th',{},'Given to'),el('th',{},'Submitted'),el('th',{},'Group'),el('th',{},'')),
       rows.map((h,ri)=>el('tr',{},el('td',{},el('span',{style:'cursor:pointer;text-decoration:underline',title:'View this homework',onclick:()=>open(h)},h.id+': '+h.title),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Rename',onclick:()=>rename(h)},el('span',{style:'display:inline-block;transform:scaleX(-1)'},'✎'))),
-        el('td',{class:'small'},(nA[h.id]||0)+' student'+((nA[h.id]||0)===1?'':'s')),el('td',{class:'small'},String(nS[h.id]||0)),
+        el('td',{class:'small'},(()=>{try{return String(maxMarks(h.spec))}catch(e){return '-'}})()),el('td',{class:'small'},(nA[h.id]||0)+' student'+((nA[h.id]||0)===1?'':'s')),el('td',{class:'small'},String(nS[h.id]||0)),
         el('td',{},(()=>{const s=el('select',{},opts.map(x=>el('option',{value:x[0]},x[1])));s.value=h.grp==null?'':String(h.grp);s.addEventListener('change',()=>regroup(h,s.value));return s})()),
         el('td',{style:'text-align:right;white-space:nowrap'},el('button',{class:'lnk',style:'color:var(--fg);text-decoration:none;font-size:16px;opacity:'+(ri?1:.25),title:'Move up',onclick:()=>move(rows,ri,-1)},'▲'),' ',el('button',{class:'lnk',style:'color:var(--fg);text-decoration:none;font-size:16px;opacity:'+(ri<rows.length-1?1:.25),title:'Move down',onclick:()=>move(rows,ri,1)},'▼'),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Archive this homework',onclick:()=>arch(h)},'⬇'),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Delete this homework',onclick:()=>del(h)},'✕')))))))});
 }
