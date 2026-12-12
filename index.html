@@ -59,6 +59,9 @@ body.lect .btn{background:#eef3f5;color:#6b5314;border:1px solid #c9b57a;border-
 @media (prefers-color-scheme:dark){.card.markbox{background:#213f4c;border-color:#4a7a8c}}
 .teach.full{background:#7d5e0b!important;color:#fff8e1!important;border:1px solid #d9b13a}
 .lnk.alc{width:22px!important;height:22px!important;font-size:13px!important;vertical-align:middle;margin-left:4px}
+.tabs button.open{position:relative;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.tabs button.open::after{content:'';position:absolute;left:-1px;right:-1px;bottom:-11px;height:11px;background:var(--accent)}
+.tabs.sub{border-top:3px solid var(--accent);margin-top:10px}
 </style></head><body>
 <header><div class="wrap"><div class="brand"><img src="icon.svg" alt="" width="38" height="38"><span>Biology Lessons<small>MATSEC Intermediate</small></span></div><div id="hdr"></div></div></header>
 <main><div class="wrap" id="app"></div></main>
@@ -468,7 +471,7 @@ function orderStudents(a){return (a||[]).slice().sort((x,y)=>{const gx=gkey(x.gr
 function hwStage(y){return y===4?'Psychology':'Stage '+y}
 function renderTeacher(){document.body.classList.add('lect');
   const GRP={overview:['overview','noverview'],students:['slibrary','sadd','sarchived'],homework:['view','allocate','marking'],notes:['nlibrary','notes','nallocate']},LBL={view:'Homework library',allocate:'Allocate homework',marking:'Marking',notes:'Add notes',nlibrary:'Notes library',nallocate:'Allocate notes',overview:'Homework overview',noverview:'Notes overview',slibrary:'Students library',sadd:'Add students',sarchived:'Archived students'},grp=(tab==='students'&&(tab='slibrary'),Object.keys(GRP)).find(g=>GRP[g].includes(tab));
-  const t=el('div',{class:'tabs'},[['g:overview','Overview'],['g:students','Students'],['g:homework','Homework'],['g:notes','Notes'],['pics','Files'],['backup','Backup']].map(k=>{const isG=k[0].startsWith('g:');const on=isG?grp===k[0].slice(2):(!grp&&tab===k[0]);return el('button',{'aria-pressed':on?'true':'false',onclick:()=>{if(isG){const g=k[0].slice(2);tab=g==='overview'?'overview':(GRP[g].includes(store('lg_'+g))?store('lg_'+g):GRP[g][0])}else tab=k[0];renderTeacher()}},k[1])}));
+  const t=el('div',{class:'tabs'},[['g:overview','Overview'],['g:students','Students'],['g:homework','Homework'],['g:notes','Notes'],['pics','Files'],['backup','Backup']].map(k=>{const isG=k[0].startsWith('g:');const on=isG?grp===k[0].slice(2):(!grp&&tab===k[0]);return el('button',{'aria-pressed':on?'true':'false',class:(isG&&on)?'open':'',onclick:()=>{if(isG){const g=k[0].slice(2);tab=g==='overview'?'overview':(GRP[g].includes(store('lg_'+g))?store('lg_'+g):GRP[g][0])}else tab=k[0];renderTeacher()}},k[1])}));
   const sub=grp?el('div',{class:'tabs sub'},el('span',{class:'lbl'},({homework:'Homework',notes:'Notes',overview:'Overview',students:'Students'}[grp])+' ▸'),GRP[grp].map(k=>el('button',{'aria-pressed':tab===k?'true':'false',style:'padding:5px 12px;font-size:13.5px',onclick:()=>{tab=k;store('lg_'+grp,k);renderTeacher()}},LBL[k]))):null;
   const out=el('div',{});t.append(el('button',{class:'btn ghost sm',style:'margin-left:auto',onclick:renderTeacher},'↻ Refresh'),el('span',{class:'small',style:'align-self:center'},'Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));show(el('h1',{},'Lecturer'),t,...(sub?[sub]:[]),...(tab==='overview'?icard():[]),out,...(grp==='overview'?[instLink()]:[]));
   ({overview:tOverview,students:tStudents,slibrary:tStudents,sadd:tStudents,sarchived:tStudents,view:tView,allocate:tAllocate,marking:tMarking,pics:tPics,notes:o=>tNotes(o,'add'),nlibrary:o=>tNotes(o,'lib'),nallocate:tNAllocate,noverview:tNOverview,backup:tBackup})[tab](out);
