@@ -333,6 +333,28 @@ function grpCard(nt){
 }
 async function tNGroups(out){await loadStageNames();const {data:nt,error}=await sb.from('notes').select('*').order('stage').order('sort');if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));out.append(grpCard(nt||[]))}
 async function moveNote(g,i,dir){const j=i+dir;if(j<0||j>=g.length)return;const o=g.slice();[o[i],o[j]]=[o[j],o[i]];const res=await Promise.all(o.map((x,p)=>sb.from('notes').update({sort:(p+1)*10}).eq('id',x.id)));const e=res.find(r=>r.error);if(e)alert('Could not move: '+e.error.message);else renderTeacher()}
+let PDFJS_P;
+function loadPdfJs(){return PDFJS_P||(PDFJS_P=new Promise((res,rej)=>{const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const s=document.createElement('script');s.src=B+'pdf.min.js';s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';res(window.pdfjsLib)};s.onerror=()=>{PDFJS_P=null;rej(new Error('pdf.js'))};document.head.appendChild(s)}))}
+async function openNoteViewer(url,title){
+  let lib;try{lib=await loadPdfJs()}catch(e){return false}
+  const body=el('div',{style:'flex:1;overflow:auto;padding:10px 0;text-align:center'},el('p',{style:'color:#fff'},'Opening...'));
+  const close=()=>{ov.remove();document.removeEventListener('keydown',esc)};
+  const esc=e=>{if(e.key==='Escape')close()};
+  const ov=el('div',{style:'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.7);display:flex;flex-direction:column'},el('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--line)'},el('b',{},title),el('button',{class:'btn sm',onclick:close},'Close')),body);
+  document.body.append(ov);document.addEventListener('keydown',esc);
+  try{
+    const pdf=await lib.getDocument({url,password:'jasonaquilina@gmail.com'}).promise;
+    body.replaceChildren();
+    const w=Math.min(body.clientWidth-24,1000),dpr=window.devicePixelRatio||1;
+    for(let p=1;p<=pdf.numPages;p++){
+      const pg=await pdf.getPage(p),b=pg.getViewport({scale:1}),sc=w/b.width,vp=pg.getViewport({scale:sc*dpr});
+      const cv=el('canvas',{style:'display:block;margin:0 auto 10px;background:#fff;width:'+Math.round(vp.width/dpr)+'px;height:'+Math.round(vp.height/dpr)+'px;max-width:100%'});
+      cv.width=vp.width;cv.height=vp.height;body.append(cv);
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    }
+    return true;
+  }catch(e){close();return false}
+}
 async function tNotes(out,mode){await loadStageNames();
   const [{data:nt,error},{data:na}]=await Promise.all([sb.from('notes').select('*').order('stage').order('sort'),sb.from('note_assignments').select('note_id')]);
   if(error)return out.append(el('div',{class:'card'},el('div',{class:'err'},'Could not load the notes: '+error.message)));
@@ -356,7 +378,7 @@ async function tNotes(out,mode){await loadStageNames();
   btn=el('button',{class:'btn',onclick:go},'Upload');
   const msg=NMSG;NMSG=null;
   const msgBox=msg?el('div',{class:msg.bad.length?'err':'ok-msg',style:'margin-top:8px'},msg.ok+' note'+(msg.ok===1?'':'s')+' added.',msg.skip.length?' Already in the library, skipped: '+msg.skip.join(', ')+'.':'',msg.bad.length?' Could not upload: '+msg.bad.join('; ')+'.':''):null;
-  const view=async n=>{const w=window.open('','_blank');const {data,error}=await sb.storage.from('notes').createSignedUrl(n.path,600);if(error||!data){if(w)w.close();alert('Could not open the file.');return}if(w)w.location.href=data.signedUrl;else location.href=data.signedUrl};
+  const view=async n=>{const {data,error}=await sb.storage.from('notes').createSignedUrl(n.path,600);if(error||!data){alert('Could not open the file.');return}if(await openNoteViewer(data.signedUrl,n.title))return;const w=window.open(data.signedUrl,'_blank');if(!w)location.href=data.signedUrl};
   const rename=async n=>{const v=prompt('New title for this note:',n.title);if(v===null)return;const t=v.trim();if(!t||t===n.title)return;const {error}=await sb.from('notes').update({title:t}).eq('id',n.id);error?alert('Could not rename: '+error.message):renderTeacher()};
   const restage=async(n,s)=>{const {error}=await sb.from('notes').update({stage:parseInt(s,10)}).eq('id',n.id);error?alert('Could not change the stage: '+error.message):renderTeacher()};
   const del=async n=>{const c=cnt[n.id]||0;if(!confirm('Delete "'+n.title+'"?'+(c?' It will be taken away from '+c+' student'+(c===1?'':'s')+'.':'')+' The file is removed from the app and cannot be brought back (your own copy on your computer is not affected).'))return;
