@@ -500,9 +500,9 @@ async function tHLibrary(out){await loadStageNames();
   const keys=[...new Set(hw.map(h=>h.grp==null?'':String(h.grp)))].sort((a,b)=>(a===''?1e9:+a)-(b===''?1e9:+b));
   out.append(el('div',{class:'card'},el('p',{class:'small',style:'margin:0'},'Press a homework name to view it. Use the Group list to file it under one of your note groups. Archive hides a homework from students and from Allocate and the Overview, and keeps all marks. A homework can only be deleted when nobody has submitted it.')));
   keys.forEach(k=>{const rows=hw.filter(h=>(h.grp==null?'':String(h.grp))===k);
-    out.append(el('div',{class:'card tw'},el('h2',{style:HBAND},(k===''?'No group':sname(+k))+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Homework'),el('th',{},'Level'),el('th',{},'Given to'),el('th',{},'Submitted'),el('th',{},'Group'),el('th',{},'')),
+    out.append(el('div',{class:'card tw'},el('h2',{style:HBAND},(k===''?'No group':sname(+k))+' ('+rows.length+')'),el('table',{},el('tr',{},el('th',{},'Homework'),el('th',{},'Given to'),el('th',{},'Submitted'),el('th',{},'Group'),el('th',{},'')),
       rows.map((h,ri)=>el('tr',{},el('td',{},el('span',{style:'cursor:pointer;text-decoration:underline',title:'View this homework',onclick:()=>open(h)},h.id+': '+h.title),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Rename',onclick:()=>rename(h)},el('span',{style:'display:inline-block;transform:scaleX(-1)'},'✎'))),
-        el('td',{class:'small'},hwStage(h.year)),el('td',{class:'small'},(nA[h.id]||0)+' student'+((nA[h.id]||0)===1?'':'s')),el('td',{class:'small'},String(nS[h.id]||0)),
+        el('td',{class:'small'},(nA[h.id]||0)+' student'+((nA[h.id]||0)===1?'':'s')),el('td',{class:'small'},String(nS[h.id]||0)),
         el('td',{},(()=>{const s=el('select',{},opts.map(x=>el('option',{value:x[0]},x[1])));s.value=h.grp==null?'':String(h.grp);s.addEventListener('change',()=>regroup(h,s.value));return s})()),
         el('td',{style:'text-align:right;white-space:nowrap'},el('button',{class:'lnk',style:'color:var(--fg);text-decoration:none;font-size:16px;opacity:'+(ri?1:.25),title:'Move up',onclick:()=>move(rows,ri,-1)},'▲'),' ',el('button',{class:'lnk',style:'color:var(--fg);text-decoration:none;font-size:16px;opacity:'+(ri<rows.length-1?1:.25),title:'Move down',onclick:()=>move(rows,ri,1)},'▼'),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Archive this homework',onclick:()=>arch(h)},'⬇'),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Delete this homework',onclick:()=>del(h)},'✕')))))))});
 }
@@ -517,8 +517,8 @@ async function tHArchived(out){await loadStageNames();
     await sb.from('assignments').delete().eq('homework_id',h.id);await sb.from('drafts').delete().eq('homework_id',h.id);
     const {error}=await sb.from('homework').delete().eq('id',h.id);error?alert('Could not delete: '+error.message):renderTeacher()};
   out.append(el('div',{class:'card tw'},el('h2',{},'Archived homework'),el('p',{class:'small'},'Kept with all marks. Students cannot see these, and they do not appear in Allocate homework or the Overview. Press the ↺ button to bring one back.'),
-    el('table',{},el('tr',{},el('th',{},'Homework'),el('th',{},'Level'),el('th',{},'Group'),el('th',{},'Submitted'),el('th',{},'')),
-      h0.map(h=>el('tr',{},el('td',{},h.id+': '+h.title),el('td',{class:'small'},hwStage(h.year)),el('td',{class:'small'},h.grp==null?'No group':sname(h.grp)),el('td',{class:'small'},String(nS[h.id]||0)),
+    el('table',{},el('tr',{},el('th',{},'Homework'),el('th',{},'Group'),el('th',{},'Submitted'),el('th',{},'')),
+      h0.map(h=>el('tr',{},el('td',{},h.id+': '+h.title),el('td',{class:'small'},h.grp==null?'No group':sname(h.grp)),el('td',{class:'small'},String(nS[h.id]||0)),
         el('td',{style:'text-align:right;white-space:nowrap'},el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Restore this homework',onclick:()=>restore(h)},'↺'),' ',el('button',{class:'lnk',style:'text-decoration:none;font-size:16px',title:'Delete this homework permanently',onclick:()=>del(h)},'✕')))))));
 }
 async function tNArchived(out){await loadStageNames();
