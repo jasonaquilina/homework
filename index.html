@@ -51,7 +51,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 9px;b
 .ov{max-height:78vh;overflow:auto}.ov th{position:sticky;top:0;z-index:2;background:var(--field);box-shadow:inset 0 -1px 0 var(--line)}
 body.lect .btn{background:#eef3f5;color:#6b5314;border:1px solid #c9b57a;border-radius:6px;font-weight:600}body.lect .btn.ghost{background:#eef3f5;border-color:#c9d6db}body.lect .btn:hover:not(:disabled){background:#fbf3d9;border-color:#8a6d1f}
 @media (prefers-color-scheme:dark){body.lect .btn{background:#1b2f38;color:#d9b86a;border-color:#d9b86a}body.lect .btn.ghost{background:#1b2f38;color:#d9b86a;border-color:#3d5a67}body.lect .btn:hover:not(:disabled){background:#2a4350;border-color:#d9b86a}}
-.lec{position:relative;margin-left:1cm;padding-left:14px;margin-top:10px}.lec::before{content:'';position:absolute;left:0;top:0;bottom:0;width:8px;border-radius:4px;background:#c0392b}
+.lec{position:relative;margin-left:0;padding-left:calc(.5cm + 12px);margin-top:10px}
+.lec::before{content:'';position:absolute;left:0;top:0;bottom:0;width:.5cm;border-radius:4px;background:#c0392b}
+.item.overall.lec{padding-left:calc(.5cm + 12px)}
+.item.overall.lec::before{border-radius:8px 0 0 8px}
 </style></head><body>
 <header><div class="wrap"><div class="brand"><img src="icon.svg" alt="" width="38" height="38"><span>Biology Lessons<small>MATSEC Intermediate</small></span></div><div id="hdr"></div></div></header>
 <main><div class="wrap" id="app"></div></main>
